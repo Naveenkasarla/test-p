@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>AUR11 Connection Exhaustion: Experiment Results</title><style>body{font:15px/1.5 sans-serif;max-width:960px;margin:2em auto;padding:0 1em}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:6px 10px;text-align:left;vertical-align:top}th{background:#eee}code,pre{background:#f3f3f3}pre{padding:10px}</style></head><body>
+<h1 id="aur11-connection-exhaustion-experiment-results">AUR11 Connection Exhaustion: Experiment Results</h1>
+<p>Dec 22, 2026 · Naveen</p>
+<h2 id="result-summary">Result summary</h2>
+<p><strong>The experiment ran to completion.</strong> Whether the application passed is decided in the pass criteria below, once the evidence is added.</p>
+<table><thead><tr><th>Measure</th><th>Before</th><th>Peak during fault</th><th>After recovery</th></tr></thead><tbody><tr><td>Database connections (writer)</td><td>[fill in]</td><td>[fill in]</td><td>[fill in]</td></tr><tr><td>Writer CPU (%)</td><td>[fill in]</td><td>[fill in]</td><td>[fill in]</td></tr><tr><td>Application error rate (%)</td><td>[fill in]</td><td>[fill in]</td><td>[fill in]</td></tr><tr><td>Application response time, p95 (ms)</td><td>[fill in]</td><td>[fill in]</td><td>[fill in]</td></tr></tbody></table>
+<p><strong>Time to recover after the load stopped:</strong> [fill in]</p>
+<h2 id="purpose">Purpose</h2>
+<p>AUR11 checks whether the application copes when the Aurora PostgreSQL writer is short of connections and CPU, and whether it recovers without help once the load stops. In production, a connection leak, a traffic spike or too many application instances could cause the same condition.</p>
+<p><strong>Hypothesis:</strong> connection pool limits and circuit breakers protect the database. The application may slow down or return some errors, but it stays up and recovers on its own when the load ends.</p>
+<h2 id="fault-injected">Fault injected</h2>
+<p>For 6 minutes, the exporter host held most of the writer’s free connections and ran CPU-heavy queries against it.</p>
+<ol><li><p><strong>Before:</strong> log the cluster status, writer and readers.</p></li><li><p><strong>Fault (360 s):</strong> <code>pgbench</code> on the exporter opens idle connections, aiming to leave 5 free, and runs 16 clients of CPU-heavy queries.</p></li><li><p><strong>After:</strong> the load stops and its connections close. The run waits for the cluster to be available, then logs its status and the last 30 minutes of RDS events.</p></li></ol>
+<p>The fault creates no tables, changes no data and does not force a failover.</p>
+<h3 id="run-details">Run details</h3>
+<table><thead><tr><th>Item</th><th>Value</th></tr></thead><tbody><tr><td>Experiment</td><td><code>aurora/aur11-connection-exhaustion</code></td></tr><tr><td>Environment</td><td>Non-prod, AWS GovCloud</td></tr><tr><td>Region</td><td>[fill in]</td></tr><tr><td>Target</td><td>Writer of Aurora cluster [fill in cluster identifier]</td></tr><tr><td>Load source</td><td>Exporter host <code>instance-aurora-123</code>, through SSM Run Command</td></tr><tr><td>Database login</td><td>IAM token, using the user and database in <code>psqul.sh</code></td></tr><tr><td>FIS template</td><td><code>NAVEEN-fis-aurora-connection-exhaustion</code></td></tr><tr><td>SSM document</td><td><code>NAVEEN-ssm-automation-aurora-connection-exhaustion</code></td></tr><tr><td>FIS experiment ID</td><td>[fill in]</td></tr><tr><td>Run start and end (UTC)</td><td>[fill in]</td></tr><tr><td>Fault start and end (UTC)</td><td>[fill in]</td></tr><tr><td>Automatic stop conditions</td><td>None; the run is watched in Grafana and stopped by hand if needed</td></tr><tr><td>Watched by</td><td>[fill in]</td></tr></tbody></table>
+<h2 id="pass-criteria">Pass criteria</h2>
+<p>The experiment passes only if every row below passes. The first row shows whether the fault was strong enough to test the rest.</p>
+<table><thead><tr><th>Criterion</th><th>How to check</th><th>Observed</th><th>Result</th></tr></thead><tbody><tr><td>The fault took effect: the writer had almost no free connections</td><td><code>connections now</code> against <code>max_connections</code> in the run output</td><td>[fill in]</td><td>To review</td></tr><tr><td>The application stayed up, with no crashes or restart loops</td><td>Application dashboard and logs</td><td>[fill in]</td><td>To review</td></tr><tr><td>Pool limits or circuit breakers protected the database</td><td>Pool in use and waiting, circuit breaker state</td><td>[fill in]</td><td>To review</td></tr><tr><td>The application recovered on its own after the load stopped</td><td>Error rate and response time back to normal, no restart</td><td>[fill in]</td><td>To review</td></tr><tr><td>Connections and CPU returned to their earlier levels</td><td><code>DatabaseConnections</code>, <code>CPUUtilization</code></td><td>[fill in]</td><td>To review</td></tr><tr><td>The writer did not restart or fail over</td><td>After log and RDS events</td><td>[fill in]</td><td>To review</td></tr></tbody></table>
+<h2 id="evidence">Evidence</h2>
+<p>Every screenshot uses the same time range: 10 minutes before the fault to 10 minutes after it, in UTC.</p>
+<h3 id="grafana-application">Grafana: application</h3>
+<p>Shows error rate, response time, connection pool in use and waiting, and circuit breaker state.</p>
+<p>[Paste screenshot]</p>
+<p><strong>What it shows:</strong> [fill in]</p>
+<h3 id="grafana-aurora-database">Grafana: Aurora database</h3>
+<p>Shows connections, CPU and latency on the writer.</p>
+<p>[Paste screenshot]</p>
+<p><strong>What it shows:</strong> [fill in]</p>
+<h3 id="cloudwatch-writer-connections-and-cpu">CloudWatch: writer connections and CPU</h3>
+<p>Metrics: <code>DatabaseConnections</code>, <code>CPUUtilization</code>.</p>
+<p>[Paste screenshot]</p>
+<p><strong>What it shows:</strong> [fill in]</p>
+<h3 id="cloudwatch-writer-memory-and-latency">CloudWatch: writer memory and latency</h3>
+<p>Metrics: <code>FreeableMemory</code>, <code>CommitLatency</code>, <code>SelectLatency</code>.</p>
+<p>[Paste screenshot]</p>
+<p><strong>What it shows:</strong> [fill in]</p>
+<h3 id="cloudwatch-replica-lag">CloudWatch: replica lag</h3>
+<p>Metric: <code>AuroraReplicaLag</code> on each reader.</p>
+<p>[Paste screenshot]</p>
+<p><strong>What it shows:</strong> [fill in]</p>
+<h3 id="fis-experiment">FIS experiment</h3>
+<p>Shows the Before, Exhaust and After actions completed, with their times.</p>
+<p>[Paste screenshot]</p>
+<h3 id="run-command-output">Run Command output</h3>
+<p>Paste the lines from <code>max_connections=</code> to <code>load stopped</code>.</p>
+<pre><code>[Paste output]</code></pre>
+<h3 id="after-log-and-rds-events">After log and RDS events</h3>
+<p>Paste the report from the After automation.</p>
+<pre><code>[Paste output]</code></pre>
+<h2 id="findings-and-limits">Findings and limits</h2>
+<ul><li><p><strong>The writer may not have run out of connections completely.</strong> The script’s connection count leaves out its own 16 CPU clients, so its last batch of connections can fail. That could leave up to about 25 connections free instead of 5. The run output shows the actual number.</p></li><li><p><strong>Nothing stops the run automatically.</strong> FIS had no stop conditions, so stopping early depended on the person watching.</p></li><li><p><strong>Application findings:</strong> [fill in]</p></li></ul>
+<h2 id="follow-up-actions">Follow-up actions</h2>
+<ul><li data-checked="false"><p>Compare <code>connections now</code> with <code>max_connections</code>, and set the first pass criterion</p></li><li data-checked="false"><p>Correct the connection count in the AUR11 script, then rerun if the writer did not fill up</p></li><li data-checked="false"><p>Decide whether to add CloudWatch alarms as FIS stop conditions</p></li><li data-checked="false"><p>Record any application fixes, such as pool size, timeouts or circuit breaker settings</p></li></ul>
+</body></html>
