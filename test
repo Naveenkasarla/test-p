@@ -1,0 +1,83 @@
+AUR11 Connection Exhaustion: Experiment Results
+Dec 22, 2026 · @Naveen
+Result summary
+The experiment ran to completion. Whether the application passed is decided in the pass criteria below, once the evidence is added.
+Measure	Before	Peak during fault	After recovery
+Database connections (writer)	[fill in]	[fill in]	[fill in]
+Writer CPU (%)	[fill in]	[fill in]	[fill in]
+Application error rate (%)	[fill in]	[fill in]	[fill in]
+Application response time, p95 (ms)	[fill in]	[fill in]	[fill in]
+Time to recover after the load stopped: [fill in]
+Purpose
+AUR11 checks whether the application copes when the Aurora PostgreSQL writer is short of connections and CPU, and whether it recovers without help once the load stops. In production, a connection leak, a traffic spike or too many application instances could cause the same condition.
+Hypothesis: connection pool limits and circuit breakers protect the database. The application may slow down or return some errors, but it stays up and recovers on its own when the load ends.
+Fault injected
+For 6 minutes, the exporter host held most of the writer’s free connections and ran CPU-heavy queries against it.
+1.  Before: log the cluster status, writer and readers.
+2.  Fault (360 s): pgbench on the exporter opens idle connections, aiming to leave 5 free, and runs 16 clients of CPU-heavy queries.
+3.  After: the load stops and its connections close. The run waits for the cluster to be available, then logs its status and the last 30 minutes of RDS events.
+The fault creates no tables, changes no data and does not force a failover.
+Run details
+Item	Value
+Experiment	aurora/aur11-connection-exhaustion
+Environment	Non-prod, AWS GovCloud
+Region	[fill in]
+Target	Writer of Aurora cluster [fill in cluster identifier]
+Load source	Exporter host instance-aurora-123, through SSM Run Command
+Database login	IAM token, using the user and database in psqul.sh
+FIS template	NAVEEN-fis-aurora-connection-exhaustion
+SSM document	NAVEEN-ssm-automation-aurora-connection-exhaustion
+FIS experiment ID	[fill in]
+Run start and end (UTC)	[fill in]
+Fault start and end (UTC)	[fill in]
+Automatic stop conditions	None; the run is watched in Grafana and stopped by hand if needed
+Watched by	[fill in]
+Pass criteria
+The experiment passes only if every row below passes. The first row shows whether the fault was strong enough to test the rest.
+Criterion	How to check	Observed	Result
+The fault took effect: the writer had almost no free connections	connections now against max_connections in the run output	[fill in]	To review
+The application stayed up, with no crashes or restart loops	Application dashboard and logs	[fill in]	To review
+Pool limits or circuit breakers protected the database	Pool in use and waiting, circuit breaker state	[fill in]	To review
+The application recovered on its own after the load stopped	Error rate and response time back to normal, no restart	[fill in]	To review
+Connections and CPU returned to their earlier levels	DatabaseConnections, CPUUtilization	[fill in]	To review
+The writer did not restart or fail over	After log and RDS events	[fill in]	To review
+Evidence
+Every screenshot uses the same time range: 10 minutes before the fault to 10 minutes after it, in UTC.
+Grafana: application
+Shows error rate, response time, connection pool in use and waiting, and circuit breaker state.
+[Paste screenshot]
+What it shows: [fill in]
+Grafana: Aurora database
+Shows connections, CPU and latency on the writer.
+[Paste screenshot]
+What it shows: [fill in]
+CloudWatch: writer connections and CPU
+Metrics: DatabaseConnections, CPUUtilization.
+[Paste screenshot]
+What it shows: [fill in]
+CloudWatch: writer memory and latency
+Metrics: FreeableMemory, CommitLatency, SelectLatency.
+[Paste screenshot]
+What it shows: [fill in]
+CloudWatch: replica lag
+Metric: AuroraReplicaLag on each reader.
+[Paste screenshot]
+What it shows: [fill in]
+FIS experiment
+Shows the Before, Exhaust and After actions completed, with their times.
+[Paste screenshot]
+Run Command output
+Paste the lines from max_connections= to load stopped.
+[Paste output]
+After log and RDS events
+Paste the report from the After automation.
+[Paste output]
+Findings and limits
+• The writer may not have run out of connections completely. The script’s connection count leaves out its own 16 CPU clients, so its last batch of connections can fail. That could leave up to about 25 connections free instead of 5. The run output shows the actual number.
+• Nothing stops the run automatically. FIS had no stop conditions, so stopping early depended on the person watching.
+• Application findings: [fill in]
+Follow-up actions
+[ ] Compare connections now with max_connections, and set the first pass criterion
+[ ] Correct the connection count in the AUR11 script, then rerun if the writer did not fill up
+[ ] Decide whether to add CloudWatch alarms as FIS stop conditions
+[ ] Record any application fixes, such as pool size, timeouts or circuit breaker settings
